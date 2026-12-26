@@ -24,7 +24,7 @@ class MapsNotificationListener : NotificationListenerService() {
         override fun run() {
             val activeNav = lastActiveNavigation ?: return
             val settings = SettingsStore.settings.value
-            if (settings.enabled && settings.standbyRefreshSeconds > 0) {
+            if (settings.enabled && settings.notificationModeEnabled && settings.standbyRefreshSeconds > 0) {
                 val refreshedNav = activeNav.copy(timestampMs = System.currentTimeMillis())
                 val decision = engine.triggerStandbyRefresh(refreshedNav, settings)
                 if (decision != null) {
@@ -51,6 +51,7 @@ class MapsNotificationListener : NotificationListenerService() {
 
     override fun onDestroy() {
         stopStandbyLoop()
+        MediaBridge.clear(this)
         super.onDestroy()
     }
 
@@ -71,6 +72,7 @@ class MapsNotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         stopStandbyLoop()
+        MediaBridge.clear(this)
         RelayState.setListenerConnected(false)
     }
 
@@ -87,6 +89,7 @@ class MapsNotificationListener : NotificationListenerService() {
         val channel = sbn.notification?.channelId?.lowercase().orEmpty()
         if (category == "navigation" || channel.contains("foreground") || channel.contains("navigation")) {
             stopStandbyLoop()
+            MediaBridge.clear(this)
             engine.reset()
             RelayState.onNavigationEnded()
         }
@@ -150,6 +153,13 @@ class MapsNotificationListener : NotificationListenerService() {
         if (wasInactive) startStandbyLoop()
 
         RelayState.onNavigationParsed(parsed)
+
+        // Update Music Control screen (standby mode) silently in real time
+        MediaBridge.updateNavigation(this, parsed, settings)
+
+        if (!settings.notificationModeEnabled) {
+            return
+        }
 
         val rawSummary = "ch=${raw.channelId} prog=${raw.progress}/${raw.firstSegmentLength} | " +
             "t='${raw.title}' x='${raw.text}' sub='${raw.subText}'"

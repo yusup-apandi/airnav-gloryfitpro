@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -45,10 +47,12 @@ import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,6 +99,7 @@ import id.airnav.watch.model.ArrowStyle
 import id.airnav.watch.model.Maneuver
 import id.airnav.watch.model.NavSettings
 import id.airnav.watch.service.MapsNotificationListener
+import id.airnav.watch.service.MediaBridge
 import id.airnav.watch.service.NotificationRepublisher
 import id.airnav.watch.ui.theme.AccentAmber
 import id.airnav.watch.ui.theme.AccentEmerald
@@ -175,6 +180,7 @@ private fun AirNavScreen() {
                 snapshot = snapshot,
                 onToggleEnabled = { enabled ->
                     SettingsStore.update(context) { it.copy(enabled = enabled) }
+                    if (!enabled) MediaBridge.clear(context)
                 }
             )
 
@@ -184,6 +190,11 @@ private fun AirNavScreen() {
             )
 
             QuickActionsRow(
+                musicActive = snapshot.musicActive,
+                onTestMusic = {
+                    val (title, _) = MediaBridge.sendTestSample(context, settings.arrowStyle)
+                    toast(context, "Mode Musik aktif: $title — buka menu Musik di jam!")
+                },
                 onSendTest = {
                     val sent = NotificationRepublisher.sendTestProbe(
                         context,
@@ -192,7 +203,7 @@ private fun AirNavScreen() {
                     )
                     if (sent != null) {
                         RelayState.onPublished(sent, "Tombol Kirim Tes")
-                        toast(context, "Tes terkirim! Cek layar Citijungle GPS Air")
+                        toast(context, "Tes notif terkirim! Cek layar jam")
                     } else {
                         toast(context, "Izinkan notifikasi AirNav dulu ya")
                     }
@@ -210,10 +221,11 @@ private fun AirNavScreen() {
                         toast(context, "Izinkan notifikasi AirNav dulu ya")
                     }
                 },
-                onClearNotif = {
+                onClearAll = {
                     NotificationRepublisher.cancelAll(context)
-                    RelayState.log("STATUS", "Notifikasi AirNav dibersihkan")
-                    toast(context, "Notifikasi dibersihkan")
+                    MediaBridge.clear(context)
+                    RelayState.log("STATUS", "Notifikasi & sesi musik dihentikan")
+                    toast(context, "Notifikasi & mode musik dihentikan")
                 }
             )
 
@@ -241,6 +253,9 @@ private fun AirNavScreen() {
                 settings = settings,
                 onUpdate = { transform ->
                     SettingsStore.update(context, transform)
+                    if (!SettingsStore.settings.value.enabled || !SettingsStore.settings.value.musicModeEnabled) {
+                        MediaBridge.clear(context)
+                    }
                 }
             )
 
@@ -356,11 +371,20 @@ private fun WatchPreviewCard(
     settings: NavSettings,
     snapshot: UiRelaySnapshot
 ) {
-    val lastPub = snapshot.lastPublished
-    val previewTitle = lastPub?.title ?: "${Maneuver.TURN_RIGHT.glyphFor(settings.arrowStyle)} 200 m"
-    val previewBody = lastPub?.body ?: buildString {
-        append(if (settings.stripJalanPrefix) "Sudirman" else "Jl. Sudirman")
-        if (settings.showEtaInBody) append(" • 12 mnt • 14:25")
+    val showMusic = settings.musicModeEnabled
+    val arrow = Maneuver.TURN_RIGHT.glyphFor(settings.arrowStyle)
+    val street = if (settings.stripJalanPrefix) "Sudirman" else "Jl. Sudirman"
+
+    val previewTitle = when {
+        showMusic -> snapshot.lastMusicTitle ?: "$arrow 200 m • $street"
+        else -> snapshot.lastPublished?.title ?: "$arrow 200 m"
+    }
+    val previewSub = when {
+        showMusic -> snapshot.lastMusicArtist ?: if (settings.showEtaInBody) "12 mnt • 14:25" else "Belok kanan"
+        else -> snapshot.lastPublished?.body ?: buildString {
+            append(street)
+            if (settings.showEtaInBody) append(" • 12 mnt • 14:25")
+        }
     }
 
     Card(
@@ -382,84 +406,155 @@ private fun WatchPreviewCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.Watch,
+                        imageVector = if (showMusic) Icons.Rounded.MusicNote else Icons.Rounded.Watch,
                         contentDescription = null,
-                        tint = AccentSky,
+                        tint = if (showMusic) AccentEmerald else AccentSky,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Pratinjau Layar Jam (1.32\" AMOLED)",
+                        text = if (showMusic) "Pratinjau Layar Musik (Standby)" else "Pratinjau Notifikasi Jam",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                 }
                 Text(
-                    text = if (lastPub != null) "Terkirim ${snapshot.publishedCount}" else "Contoh",
+                    text = when {
+                        snapshot.musicActive -> "Musik Aktif"
+                        snapshot.lastPublished != null -> "Notif ${snapshot.publishedCount}"
+                        else -> "Contoh"
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
+                    color = if (snapshot.musicActive) AccentEmerald else TextSecondary
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Round smartwatch bezel simulation
+            // Round smartwatch bezel simulation matching Citijungle GPS Air 1.32" AMOLED
             Box(
                 modifier = Modifier
-                    .size(196.dp)
+                    .size(204.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF030712))
+                    .background(
+                        if (showMusic) {
+                            Brush.radialGradient(
+                                listOf(Color(0xFF1F2B57), Color(0xFF060B18))
+                            )
+                        } else {
+                            Brush.radialGradient(
+                                listOf(Color(0xFF050A14), Color(0xFF030712))
+                            )
+                        }
+                    )
                     .border(
                         width = 6.dp,
-                        color = Color(0xFF283449),
+                        color = Color(0xFF475569),
                         shape = CircleShape
                     )
-                    .padding(18.dp),
+                    .padding(horizontal = 18.dp, vertical = 22.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Surface(
-                        color = AccentSky.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(50)
+                if (showMusic) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxSize()
                     ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = previewTitle,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = previewSub,
+                                fontSize = 12.sp,
+                                color = Color(0xFF94A3B8),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SkipPrevious,
+                                contentDescription = null,
+                                tint = Color(0xFFCBD5E1),
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.PauseCircle,
+                                contentDescription = null,
+                                tint = AccentSky,
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.SkipNext,
+                                contentDescription = null,
+                                tint = Color(0xFFCBD5E1),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         Text(
-                            text = "AirNav",
+                            text = "Tetap standby walau layar mati",
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AccentSky,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            color = Color(0xFF94A3B8)
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = previewTitle,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = previewBody,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                        color = Color(0xFFCBD5E1),
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            color = AccentSky.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "AirNav",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AccentSky,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = previewTitle,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = previewSub,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = Color(0xFFCBD5E1),
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Diteruskan ke jam: ${snapshot.publishedCount} • Difilter anti-spam: ${snapshot.suppressedCount}",
+                text = "Notif terkirim: ${snapshot.publishedCount} • Filter anti-spam: ${snapshot.suppressedCount}",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary
             )
@@ -469,46 +564,67 @@ private fun WatchPreviewCard(
 
 @Composable
 private fun QuickActionsRow(
+    musicActive: Boolean,
+    onTestMusic: () -> Unit,
     onSendTest: () -> Unit,
     onTestGlyphs: () -> Unit,
-    onClearNotif: () -> Unit
+    onClearAll: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
-            onClick = onSendTest,
-            modifier = Modifier.weight(1.25f),
+            onClick = onTestMusic,
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentSky, contentColor = Color(0xFF062133))
-        ) {
-            Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Kirim Tes", fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        OutlinedButton(
-            onClick = onTestGlyphs,
-            modifier = Modifier.weight(1f),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, BorderSubtle)
-        ) {
-            Text("Tes Panah", color = TextPrimary, maxLines = 1)
-        }
-        IconButton(
-            onClick = onClearNotif,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SurfaceCard)
-                .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteSweep,
-                contentDescription = "Hapus Notifikasi",
-                tint = TextSecondary,
-                modifier = Modifier.size(20.dp)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AccentEmerald,
+                contentColor = Color(0xFF04261B)
             )
+        ) {
+            Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (musicActive) "Ganti Contoh Mode Musik (Standby)" else "Tes Mode Layar Musik (Standby)",
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onSendTest,
+                modifier = Modifier.weight(1.25f),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentSky, contentColor = Color(0xFF062133))
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Tes Notif", fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            OutlinedButton(
+                onClick = onTestGlyphs,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BorderSubtle)
+            ) {
+                Text("Tes Panah", color = TextPrimary, maxLines = 1)
+            }
+            IconButton(
+                onClick = onClearAll,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SurfaceCard)
+                    .border(1.dp, BorderSubtle, RoundedCornerShape(12.dp))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteSweep,
+                    contentDescription = "Hapus Notifikasi & Stop Musik",
+                    tint = TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -592,7 +708,7 @@ private fun SetupChecklistCard(
                     )
                 }
                 Icon(
-                    imageVector = Icons.Rounded.OpenInNew,
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                     contentDescription = "Buka GloryFitPro",
                     tint = AccentSky,
                     modifier = Modifier.size(18.dp)
@@ -664,6 +780,25 @@ private fun SettingsCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Mode Pengiriman ke Jam",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SettingSwitchRow(
+                label = "Mode Layar Musik (Standby terus)",
+                checked = settings.musicModeEnabled,
+                onCheckedChange = { v -> onUpdate { it.copy(musicModeEnabled = v) } }
+            )
+            SettingSwitchRow(
+                label = "Mode Notifikasi (getar tiap belokan)",
+                checked = settings.notificationModeEnabled,
+                onCheckedChange = { v -> onUpdate { it.copy(notificationModeEnabled = v) } }
+            )
+            HorizontalDivider(color = BorderSubtle, modifier = Modifier.padding(vertical = 10.dp))
+
             Text(
                 text = "Pengaturan Tampilan Jam",
                 style = MaterialTheme.typography.titleSmall,
@@ -886,6 +1021,7 @@ private fun DiagnosticsCard(
                     snapshot.logs.take(12).forEach { entry ->
                         val badgeColor = when (entry.kind) {
                             "KIRIM" -> AccentEmerald
+                            "MUSIK" -> AccentSky
                             "FILTER" -> TextSecondary
                             "WARN" -> AccentRose
                             "RAW" -> AccentAmber

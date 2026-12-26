@@ -13,6 +13,9 @@ import java.util.Locale
 data class UiRelaySnapshot(
     val listenerConnected: Boolean = false,
     val navigationActive: Boolean = false,
+    val musicActive: Boolean = false,
+    val lastMusicTitle: String? = null,
+    val lastMusicArtist: String? = null,
     val lastNavigation: ParsedNavigation? = null,
     val lastPublished: FormattedNotification? = null,
     val publishedCount: Int = 0,
@@ -46,6 +49,25 @@ object RelayState {
             publishedCount = current.publishedCount + 1
         )
         log("KIRIM", "${formatted.title} — ${formatted.body.replace("\n", " · ")}", detail)
+    }
+
+    fun onMusicUpdated(title: String, artist: String) {
+        _snapshot.value = _snapshot.value.copy(
+            musicActive = true,
+            lastMusicTitle = title,
+            lastMusicArtist = artist
+        )
+        if (SettingsStore.settings.value.includeDebugLog) {
+            log("MUSIK", "$title / $artist")
+        }
+    }
+
+    fun onMusicCleared() {
+        _snapshot.value = _snapshot.value.copy(
+            musicActive = false,
+            lastMusicTitle = null,
+            lastMusicArtist = null
+        )
     }
 
     fun onSuppressed(reason: String, detail: String = "") {

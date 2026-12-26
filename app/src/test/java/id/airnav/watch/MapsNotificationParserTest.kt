@@ -134,4 +134,23 @@ class MapsNotificationParserTest {
         val textFmt = NotificationFormatter.format(parsed, NavSettings(arrowStyle = ArrowStyle.TEXT), "Manuver baru")
         assertEquals("[KANAN] 200 m", textFmt.title)
     }
+
+    @Test
+    fun formatsMusicTitleWithArrowDistanceAndStreet() {
+        val raw = RawMapsNotification(
+            packageName = MapsNotificationParser.GOOGLE_MAPS_PACKAGE,
+            channelId = "1_foreground_1",
+            category = "navigation",
+            title = "200 m - Belok kanan ke Jl. Sudirman",
+            text = null,
+            bigText = null,
+            subText = "12 mnt • Tiba 14:25",
+            infoText = null,
+            isOngoing = true
+        )
+        val parsed = MapsNotificationParser.parse(raw)!!
+        val (title, artist) = NotificationFormatter.formatMusic(parsed, NavSettings(arrowStyle = ArrowStyle.UNICODE))
+        assertEquals("→ 200 m • Sudirman", title)
+        assertEquals("12 mnt • Tiba 14:25", artist)
+    }
 }

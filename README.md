@@ -1,8 +1,8 @@
 # AirNav — Google Maps → Citijungle GPS Air (GloryFitPro)
 
-> **Download APK (v1.1.0, ~14,9 MB):** [Unduh app-debug.apk](https://raw.githubusercontent.com/yusup-apandi/airnav-gloryfitpro/refs/heads/apk/app-debug.apk) (atau lihat branch [`apk`](https://github.com/yusup-apandi/airnav-gloryfitpro/tree/apk))
+> **Download APK (v1.2.0, ~15 MB):** [Unduh app-debug.apk](https://raw.githubusercontent.com/yusup-apandi/airnav-gloryfitpro/refs/heads/apk/app-debug.apk) (atau lihat branch [`apk`](https://github.com/yusup-apandi/airnav-gloryfitpro/tree/apk))
 
-Aplikasi Android ringan (Kotlin + Jetpack Compose) untuk meneruskan petunjuk belokan (*turn-by-turn*) dari **Google Maps** ke smartwatch **Citijungle GPS Air** lewat notifikasi **GloryFitPro**.
+Aplikasi Android ringan (Kotlin + Jetpack Compose) untuk meneruskan petunjuk belokan (*turn-by-turn*) dari **Google Maps** ke smartwatch **Citijungle GPS Air** lewat **Mode Layar Musik (Standby terus)** dan/atau **Notifikasi GloryFitPro**.
 
 ## Kenapa perlu aplikasi jembatan?
 Notifikasi navigasi Google Maps bersifat *ongoing* (berjalan terus) dan diperbarui setiap detik, sehingga aplikasi pendamping seperti GloryFitPro sering mengabaikan pembaruannya atau tidak menampilkan jarak ke belokan.

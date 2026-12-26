@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 object SettingsStore {
     private const val PREFS_NAME = "airnav_settings"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_NOTIF_MODE = "notif_mode_enabled"
+    private const val KEY_MUSIC_MODE = "music_mode_enabled"
     private const val KEY_ARROW_STYLE = "arrow_style"
     private const val KEY_PRE_TURN = "pre_turn_meters"
     private const val KEY_STANDBY_REFRESH = "standby_refresh_sec"
@@ -32,6 +34,8 @@ object SettingsStore {
         val style = runCatching { ArrowStyle.valueOf(styleName ?: "") }.getOrDefault(ArrowStyle.UNICODE)
         _settings.value = NavSettings(
             enabled = prefs.getBoolean(KEY_ENABLED, true),
+            notificationModeEnabled = prefs.getBoolean(KEY_NOTIF_MODE, true),
+            musicModeEnabled = prefs.getBoolean(KEY_MUSIC_MODE, true),
             arrowStyle = style,
             preTurnAlertMeters = prefs.getInt(KEY_PRE_TURN, 150),
             standbyRefreshSeconds = prefs.getInt(KEY_STANDBY_REFRESH, 0),
@@ -51,6 +55,8 @@ object SettingsStore {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putBoolean(KEY_ENABLED, updated.enabled)
+            .putBoolean(KEY_NOTIF_MODE, updated.notificationModeEnabled)
+            .putBoolean(KEY_MUSIC_MODE, updated.musicModeEnabled)
             .putString(KEY_ARROW_STYLE, updated.arrowStyle.name)
             .putInt(KEY_PRE_TURN, updated.preTurnAlertMeters)
             .putInt(KEY_STANDBY_REFRESH, updated.standbyRefreshSeconds)

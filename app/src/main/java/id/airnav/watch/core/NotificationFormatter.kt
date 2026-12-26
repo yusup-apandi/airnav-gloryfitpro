@@ -44,4 +44,30 @@ object NotificationFormatter {
             reason = reason
         )
     }
+
+    /**
+     * Formats turn guidance for the smartwatch Music Control screen:
+     * - TITLE (bright white on Citijungle GPS Air): Arrow + distance + short street name
+     * - ARTIST (dimmer line underneath): ETA / maneuver hint
+     */
+    fun formatMusic(nav: ParsedNavigation, settings: NavSettings): Pair<String, String> {
+        val glyph = nav.maneuver.glyphFor(settings.arrowStyle)
+        val distanceText = MapsNotificationParser.formatDistance(nav.distanceToTurnMeters)
+        val street = nav.streetName.ifBlank { nav.maneuver.displayNameId }
+
+        val title = when {
+            nav.maneuver == Maneuver.ARRIVING -> "$glyph Tiba di tujuan"
+            distanceText.isNotEmpty() -> "$glyph $distanceText • $street"
+            else -> "$glyph $street"
+        }.let { raw ->
+            if (raw.length <= 28) raw else raw.take(27).trimEnd() + "…"
+        }
+
+        val artist = when {
+            settings.showEtaInBody && !nav.etaText.isNullOrBlank() -> nav.etaText
+            else -> nav.maneuver.displayNameId
+        }
+
+        return title to artist
+    }
 }

@@ -71,6 +71,8 @@ data class FormattedNotification(
 
 data class NavSettings(
     val enabled: Boolean = true,
+    val notificationModeEnabled: Boolean = true,
+    val musicModeEnabled: Boolean = true,
     val arrowStyle: ArrowStyle = ArrowStyle.UNICODE,
     val preTurnAlertMeters: Int = 150,
     val standbyRefreshSeconds: Int = 0,
