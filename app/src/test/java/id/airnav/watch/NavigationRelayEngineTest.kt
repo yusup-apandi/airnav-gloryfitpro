@@ -96,4 +96,21 @@ class NavigationRelayEngineTest {
         assertTrue(glitch is RelayDecision.Suppress)
         assertTrue((glitch as RelayDecision.Suppress).reason.contains("jitter"))
     }
+
+    @Test
+    fun standbyRefreshRePublishesAfterInterval() {
+        val engine = NavigationRelayEngine()
+        val settings = NavSettings(preTurnAlertMeters = 0, standbyRefreshSeconds = 15)
+
+        assertTrue(engine.evaluate(sampleNav(dist = 600, ts = 1_000), settings) is RelayDecision.Publish)
+        // Too early (10s elapsed)
+        assertTrue(engine.triggerStandbyRefresh(sampleNav(dist = 600, ts = 11_000), settings) == null)
+        // Elapsed 15s -> triggers refresh
+        val refresh = engine.triggerStandbyRefresh(sampleNav(dist = 600, ts = 16_000), settings)
+        assertTrue(refresh != null)
+        assertEquals("Standby refresh (15s)", refresh!!.notification.reason)
+        // Also works via evaluate()
+        assertTrue(engine.evaluate(sampleNav(dist = 500, ts = 20_000), settings) is RelayDecision.Suppress)
+        assertTrue(engine.evaluate(sampleNav(dist = 450, ts = 31_000), settings) is RelayDecision.Publish)
+    }
 }

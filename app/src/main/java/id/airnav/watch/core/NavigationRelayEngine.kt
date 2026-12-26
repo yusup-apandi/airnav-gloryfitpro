@@ -91,12 +91,29 @@ class NavigationRelayEngine {
             return publish(nav, settings, "Pra-belok ≤${threshold} m")
         }
 
+        // Optional standby auto-refresh: re-pop the current instruction so it stays visible longer
+        // on RTOS watches whose notification popup times out after a few seconds.
+        val refreshSec = settings.standbyRefreshSeconds
+        if (refreshSec > 0 && lastPublishTimeMs > 0L) {
+            val elapsedMs = nav.timestampMs - lastPublishTimeMs
+            if (elapsedMs >= refreshSec * 1000L) {
+                return publish(nav, settings, "Standby refresh (${refreshSec}s)")
+            }
+        }
+
         // Keep last observed distance without triggering a buzz
         if (dist != null) {
             lastDistanceMeters = dist
         }
 
         return RelayDecision.Suppress("Update jarak saja (tanpa getar)", nav)
+    }
+
+    fun triggerStandbyRefresh(nav: ParsedNavigation, settings: NavSettings): RelayDecision.Publish? {
+        if (!settings.enabled || settings.standbyRefreshSeconds <= 0) return null
+        val elapsedMs = nav.timestampMs - lastPublishTimeMs
+        if (elapsedMs < settings.standbyRefreshSeconds * 1000L) return null
+        return publish(nav, settings, "Standby refresh (${settings.standbyRefreshSeconds}s)")
     }
 
     fun reset() {

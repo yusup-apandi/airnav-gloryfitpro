@@ -11,13 +11,13 @@ enum class Maneuver(
     SLIGHT_LEFT("↖", "↖", "AGAK KIRI", "Agak kiri"),
     TURN_RIGHT("➡", "→", "KANAN", "Belok kanan"),
     TURN_LEFT("⬅", "←", "KIRI", "Belok kiri"),
-    SHARP_RIGHT("⤴", "↱", "TAJAM KANAN", "Belok tajam kanan"),
-    SHARP_LEFT("⤵", "↰", "TAJAM KIRI", "Belok tajam kiri"),
-    U_TURN("⬇", "↺", "PUTAR BALIK", "Putar balik"),
-    ROUNDABOUT("🔄", "◎", "BUNDARAN", "Bundaran"),
+    SHARP_RIGHT("⤴", "→", "TAJAM KANAN", "Belok tajam kanan"),
+    SHARP_LEFT("⤵", "←", "TAJAM KIRI", "Belok tajam kiri"),
+    U_TURN("⬇", "↓", "PUTAR BALIK", "Putar balik"),
+    ROUNDABOUT("🔄", "↗", "BUNDARAN", "Bundaran"),
     EXIT_RIGHT("↗", "↗", "KELUAR KANAN", "Keluar kanan"),
     EXIT_LEFT("↖", "↖", "KELUAR KIRI", "Keluar kiri"),
-    ARRIVING("🏁", "★", "TIBA", "Tiba di tujuan"),
+    ARRIVING("🏁", "↑", "TIBA", "Tiba di tujuan"),
     UNKNOWN("⬆", "↑", "ARAH", "Ikuti rute");
 
     fun glyphFor(style: ArrowStyle): String = when (style) {
@@ -73,6 +73,7 @@ data class NavSettings(
     val enabled: Boolean = true,
     val arrowStyle: ArrowStyle = ArrowStyle.UNICODE,
     val preTurnAlertMeters: Int = 150,
+    val standbyRefreshSeconds: Int = 0,
     val maxStreetChars: Int = 24,
     val cancelPreviousNotification: Boolean = true,
     val stripJalanPrefix: Boolean = true,

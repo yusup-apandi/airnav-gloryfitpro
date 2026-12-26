@@ -33,7 +33,9 @@ object NotificationFormatter {
             bodyParts.add(nav.etaText)
         }
 
-        val body = bodyParts.joinToString("\n").ifBlank { nav.rawInstruction }
+        // GloryFitPro only forwards EXTRA_TEXT (single line) as "Title: Text",
+        // ignoring lines after '\n' / BigTextStyle on Citijungle GPS Air.
+        val body = bodyParts.joinToString(" • ").ifBlank { nav.rawInstruction }
 
         return FormattedNotification(
             title = title,

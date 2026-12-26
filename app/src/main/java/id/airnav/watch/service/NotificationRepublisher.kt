@@ -84,11 +84,13 @@ object NotificationRepublisher {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val singleLineBody = formatted.body.replace("\n", " • ").trim()
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_nav_notification)
             .setContentTitle(formatted.title)
-            .setContentText(formatted.body.substringBefore('\n'))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(formatted.body))
+            .setContentText(singleLineBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(singleLineBody))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
@@ -113,7 +115,7 @@ object NotificationRepublisher {
         val glyph = Maneuver.TURN_RIGHT.glyphFor(style)
         val formatted = FormattedNotification(
             title = "$glyph 200 m",
-            body = "Sudirman (Tes AirNav)\n12 mnt • Tiba 14:25",
+            body = "Sudirman • 12 mnt • 14:25",
             maneuver = Maneuver.TURN_RIGHT,
             reason = "Tes notifikasi"
         )
@@ -124,14 +126,13 @@ object NotificationRepublisher {
     fun sendGlyphMatrixTest(context: Context, style: ArrowStyle, cancelPrevious: Boolean): FormattedNotification? {
         manualCounter += 1
         val line1 = when (style) {
-            ArrowStyle.EMOJI -> "⬆ ↗ ↖ ➡ ⬅ ⬇"
-            ArrowStyle.UNICODE -> "↑ ↗ ↖ → ← ↺"
-            ArrowStyle.TEXT -> "[LURUS] [KANAN] [KIRI]"
+            ArrowStyle.EMOJI -> "⬆ ⬇ ➡ ⬅ ↗ ↖"
+            ArrowStyle.UNICODE -> "↑ ↓ → ← ↗ ↖ ↘ ↙"
+            ArrowStyle.TEXT -> "[LURUS] [KANAN] [KIRI] [BALIK]"
         }
-        val line2 = "Cek font di Citijungle GPS Air"
         val formatted = FormattedNotification(
-            title = "Tes Panah (${style.label})",
-            body = "$line1\n$line2",
+            title = "Tes Panah",
+            body = line1,
             maneuver = Maneuver.STRAIGHT,
             reason = "Tes glyph"
         )

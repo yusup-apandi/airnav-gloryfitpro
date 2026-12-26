@@ -2,23 +2,56 @@ package id.airnav.watch.service
 
 import android.app.Notification
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import id.airnav.watch.core.MapsNotificationParser
 import id.airnav.watch.core.NavigationRelayEngine
 import id.airnav.watch.data.RelayState
 import id.airnav.watch.data.SettingsStore
+import id.airnav.watch.model.ParsedNavigation
 import id.airnav.watch.model.RawMapsNotification
 import id.airnav.watch.model.RelayDecision
 
 class MapsNotificationListener : NotificationListenerService() {
 
     private val engine = NavigationRelayEngine()
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private var lastActiveNavigation: ParsedNavigation? = null
+
+    private val standbyTick = object : Runnable {
+        override fun run() {
+            val activeNav = lastActiveNavigation ?: return
+            val settings = SettingsStore.settings.value
+            if (settings.enabled && settings.standbyRefreshSeconds > 0) {
+                val refreshedNav = activeNav.copy(timestampMs = System.currentTimeMillis())
+                val decision = engine.triggerStandbyRefresh(refreshedNav, settings)
+                if (decision != null) {
+                    val posted = NotificationRepublisher.publish(
+                        context = this@MapsNotificationListener,
+                        formatted = decision.notification,
+                        tagIndex = decision.tagIndex,
+                        cancelPrevious = settings.cancelPreviousNotification
+                    )
+                    if (posted) {
+                        RelayState.onPublished(decision.notification, decision.notification.reason)
+                    }
+                }
+            }
+            refreshHandler.postDelayed(this, STANDBY_CHECK_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         SettingsStore.init(this)
         NotificationRepublisher.ensureChannel(this)
+    }
+
+    override fun onDestroy() {
+        stopStandbyLoop()
+        super.onDestroy()
     }
 
     override fun onListenerConnected() {
@@ -37,6 +70,7 @@ class MapsNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        stopStandbyLoop()
         RelayState.setListenerConnected(false)
     }
 
@@ -52,9 +86,20 @@ class MapsNotificationListener : NotificationListenerService() {
         val category = sbn.notification?.category?.lowercase().orEmpty()
         val channel = sbn.notification?.channelId?.lowercase().orEmpty()
         if (category == "navigation" || channel.contains("foreground") || channel.contains("navigation")) {
+            stopStandbyLoop()
             engine.reset()
             RelayState.onNavigationEnded()
         }
+    }
+
+    private fun startStandbyLoop() {
+        refreshHandler.removeCallbacks(standbyTick)
+        refreshHandler.postDelayed(standbyTick, STANDBY_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopStandbyLoop() {
+        lastActiveNavigation = null
+        refreshHandler.removeCallbacks(standbyTick)
     }
 
     private fun handleNotification(sbn: StatusBarNotification) {
@@ -99,6 +144,10 @@ class MapsNotificationListener : NotificationListenerService() {
             }
             return
         }
+
+        val wasInactive = lastActiveNavigation == null
+        lastActiveNavigation = parsed
+        if (wasInactive) startStandbyLoop()
 
         RelayState.onNavigationParsed(parsed)
 
@@ -163,5 +212,9 @@ class MapsNotificationListener : NotificationListenerService() {
         } catch (_: Throwable) {
             null to null
         }
+    }
+
+    companion object {
+        private const val STANDBY_CHECK_INTERVAL_MS = 2_000L
     }
 }

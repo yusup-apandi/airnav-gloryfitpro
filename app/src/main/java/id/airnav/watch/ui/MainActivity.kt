@@ -360,7 +360,7 @@ private fun WatchPreviewCard(
     val previewTitle = lastPub?.title ?: "${Maneuver.TURN_RIGHT.glyphFor(settings.arrowStyle)} 200 m"
     val previewBody = lastPub?.body ?: buildString {
         append(if (settings.stripJalanPrefix) "Sudirman" else "Jl. Sudirman")
-        if (settings.showEtaInBody) append("\n12 mnt • Tiba 14:25")
+        if (settings.showEtaInBody) append(" • 12 mnt • 14:25")
     }
 
     Card(
@@ -728,6 +728,44 @@ private fun SettingsCard(
                             selected = selected,
                             borderColor = BorderSubtle,
                             selectedBorderColor = AccentSky
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Auto-Refresh \"Standby\" (kirim ulang biar muncul lagi)",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+            Text(
+                text = "Layar notif Citijungle otomatis balik ke jam dalam beberapa detik (aturan firmware). Aktifkan jika ingin instruksi muncul ulang otomatis saat navigasi.",
+                fontSize = 11.sp,
+                color = TextSecondary.copy(alpha = 0.8f)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            val refreshOptions = listOf(0 to "Mati", 10 to "10 dtk", 15 to "15 dtk", 20 to "20 dtk", 30 to "30 dtk")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                refreshOptions.forEach { (secs, label) ->
+                    val selected = settings.standbyRefreshSeconds == secs
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onUpdate { it.copy(standbyRefreshSeconds = secs) } },
+                        label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AccentEmerald.copy(alpha = 0.22f),
+                            selectedLabelColor = AccentEmerald,
+                            labelColor = TextSecondary
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = BorderSubtle,
+                            selectedBorderColor = AccentEmerald
                         )
                     )
                 }
