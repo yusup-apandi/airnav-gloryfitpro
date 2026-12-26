@@ -1,5 +1,7 @@
 # AirNav — Google Maps → Citijungle GPS Air (GloryFitPro)
 
+> **Download APK (v1.0.0, ~14,9 MB):** [Unduh app-debug.apk](https://raw.githubusercontent.com/yusup-apandi/airnav-gloryfitpro/refs/heads/apk/app-debug.apk) (atau lihat branch [`apk`](https://github.com/yusup-apandi/airnav-gloryfitpro/tree/apk))
+
 Aplikasi Android ringan (Kotlin + Jetpack Compose) untuk meneruskan petunjuk belokan (*turn-by-turn*) dari **Google Maps** ke smartwatch **Citijungle GPS Air** lewat notifikasi **GloryFitPro**.
 
 ## Kenapa perlu aplikasi jembatan?
